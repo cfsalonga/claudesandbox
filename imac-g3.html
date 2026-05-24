@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>iMac G3 — Three.js</title>
+  <style>
+    /* ── Reset ── */
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      overflow: hidden;
+      background: #070b18;
+      font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+    }
+
+    /* Canvas fills the viewport */
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+    }
+
+    /* ── WebGL fallback ── */
+    #webgl-fallback {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      background: #070b18;
+      color: rgba(255,255,255,0.6);
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      font-size: 1rem;
+      text-align: center;
+      padding: 2rem;
+    }
+
+    /* ── Top nav ── */
+    #nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 1.4rem 2rem;
+      /* subtle glass bar */
+      background: linear-gradient(to bottom, rgba(7,11,24,0.55) 0%, transparent 100%);
+    }
+    .nav-logo {
+      font-size: 1rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: rgba(255,255,255,0.9);
+    }
+    .nav-links {
+      display: flex;
+      gap: 1.8rem;
+      list-style: none;
+    }
+    .nav-links a {
+      color: rgba(255,255,255,0.45);
+      text-decoration: none;
+      font-size: 0.85rem;
+      transition: color 0.2s;
+    }
+    .nav-links a:hover { color: rgba(255,255,255,0.9); }
+
+    /* ── Hero overlay ── */
+    #hero {
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding-bottom: 9vh;
+      pointer-events: none;
+    }
+    .hero-inner {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .hero-eyebrow {
+      font-size: 0.72rem;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.38);
+      margin-bottom: 1rem;
+    }
+    .hero-headline {
+      font-size: clamp(2rem, 4.5vw, 3.2rem);
+      font-weight: 700;
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      margin-bottom: 1.1rem;
+      background: linear-gradient(160deg,
+        #ffffff 0%,
+        rgba(180, 220, 255, 0.85) 60%,
+        rgba(80, 160, 255, 0.7) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .hero-sub {
+      font-size: 0.95rem;
+      color: rgba(255,255,255,0.42);
+      line-height: 1.6;
+      max-width: 360px;
+      margin-bottom: 2.2rem;
+    }
+    .cta-btn {
+      pointer-events: all;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.8rem 2rem;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.16);
+      color: rgba(255,255,255,0.88);
+      border-radius: 100px;
+      font-size: 0.875rem;
+      font-weight: 500;
+      text-decoration: none;
+      cursor: pointer;
+      backdrop-filter: blur(12px);
+      transition: background 0.22s, border-color 0.22s, transform 0.2s;
+    }
+    .cta-btn:hover {
+      background: rgba(255,255,255,0.13);
+      border-color: rgba(100,180,255,0.4);
+      transform: translateY(-2px);
+    }
+    .cta-arrow { font-size: 1rem; transition: transform 0.2s; }
+    .cta-btn:hover .cta-arrow { transform: translateX(3px); }
+
+    /* ── Color picker (customize shell color) ── */
+    #color-picker {
+      position: fixed;
+      bottom: 2rem;
+      right: 2rem;
+      z-index: 10;
+      display: flex;
+      gap: 0.6rem;
+      align-items: center;
+    }
+    .color-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      cursor: pointer;
+      border: 2px solid transparent;
+      transition: transform 0.18s, border-color 0.18s;
+    }
+    .color-dot:hover, .color-dot.active {
+      transform: scale(1.25);
+      border-color: rgba(255,255,255,0.6);
+    }
+
+    @media (max-width: 600px) {
+      .nav-links { display: none; }
+      .hero-sub  { display: none; }
+      #color-picker { bottom: 1.2rem; right: 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="canvas-container"></div>
+
+  <div id="webgl-fallback">
+    <strong style="color:#fff;font-size:1.2rem;">WebGL Unavailable</strong>
+    <p>Your browser doesn't support WebGL.<br>
+       Please try Chrome, Firefox, or Safari.</p>
+  </div>
+
+  <nav id="nav">
+    <div class="nav-logo">Retro Studio</div>
+    <ul class="nav-links">
+      <li><a href="#">About</a></li>
+      <li><a href="#">Work</a></li>
+      <li><a href="#">Contact</a></li>
+    </ul>
+  </nav>
+
+  <div id="hero">
+    <div class="hero-inner">
+      <p class="hero-eyebrow">Think Different — 1998</p>
+      <h1 class="hero-headline">Designed for<br>the rest of us.</h1>
+      <p class="hero-sub">
+        A love letter to the translucent plastic<br>
+        that made the internet colorful.
+      </p>
+      <a class="cta-btn" href="#">
+        Explore the Design <span class="cta-arrow">→</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Shell color picker -->
+  <div id="color-picker">
+    <!-- Colors: Bondi Blue, Grape, Strawberry, Tangerine, Lime -->
+    <div class="color-dot active" data-color="#1ac8c8" style="background:#1ac8c8"></div>
+    <div class="color-dot"        data-color="#7c4daa" style="background:#7c4daa"></div>
+    <div class="color-dot"        data-color="#e0354a" style="background:#e0354a"></div>
+    <div class="color-dot"        data-color="#f0821a" style="background:#f0821a"></div>
+    <div class="color-dot"        data-color="#6abf40" style="background:#6abf40"></div>
+  </div>
+
+  <!--
+    Three.js via importmap — change the version here if needed.
+    r164 is stable and includes RoundedBoxGeometry in examples/jsm.
+  -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three":          "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js",
+      "three/addons/":  "https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"
+    }
+  }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+    // ═══════════════════════════════════════════════════════════════
+    //  WebGL availability check
+    // ═══════════════════════════════════════════════════════════════
+    (function checkWebGL() {
+      try {
+        const c = document.createElement('canvas');
+        if (!(window.WebGLRenderingContext &&
+              (c.getContext('webgl') || c.getContext('experimental-webgl')))) {
+          throw new Error();
+        }
+      } catch {
+        document.getElementById('webgl-fallback').style.display = 'flex';
+        throw new Error('WebGL unavailable — stopping script');
+      }
+    })();
+
+
+    // ═══════════════════════════════════════════════════════════════
+    //  ★ TWEAK THESE to adjust the scene feel
+    // ═══════════════════════════════════════════════════════════════
+    const CONFIG = {
+      // iMac shell color (can be changed at runtime via color dots)
+      shellColor:       0x1ac8c8,
+      shellOpacity:     0.84,   // 0 = fully transparent, 1 = opaque
+      shellRoughness:   0.06,
+      shellTransmission:0.18,   // glass-like see-through (0–1)
+
+      // Lighting intensities
+      ambientIntensity: 0.55,
+      keyIntensity:     2.8,
+      fillIntensity:    0.9,
+      rimIntensity:     1.4,
+      accentIntensity:  1.8,
+
+      // Animation speeds
+      rotationSpeed:    0.14,   // radians/second (auto-rotate)
+      floatAmplitude:   0.07,   // vertical bob height
+      floatFrequency:   0.55,   // bobs per second
+      mouseSensitivityX:0.20,   // parallax X tilt
+      mouseSensitivityY:0.13,   // parallax Y tilt
+      lerpSpeed:        0.055,  // smoothing (0 = none, 1 = instant)
+
+      // Camera
+      fov:              44,
+      cameraZ:          5.6,
+    };
+    // ═══════════════════════════════════════════════════════════════
+
+
+    // ─── Renderer ─────────────────────────────────────────────────
+    const container = document.getElementById('canvas-container');
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type    = THREE.PCFSoftShadowMap;
+    renderer.toneMapping       = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    container.appendChild(renderer.domElement);
+
+
+    // ─── Scene & Camera ───────────────────────────────────────────
+    const scene  = new THREE.Scene();
+    scene.background = new THREE.Color(0x070b18);
+    scene.fog = new THREE.FogExp2(0x070b18, 0.038);
+
+    const camera = new THREE.PerspectiveCamera(
+      CONFIG.fov,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      80
+    );
+    camera.position.set(0, 0.25, CONFIG.cameraZ);
+
+
+    // ─── Environment map (for reflections) ────────────────────────
+    // A simple programmatic environment using a gradient PMREMGenerator
+    const pmremGen = new THREE.PMREMGenerator(renderer);
+    pmremGen.compileEquirectangularShader();
+
+    // Build a simple gradient sky texture for reflections
+    const envCanvas = document.createElement('canvas');
+    envCanvas.width  = 256;
+    envCanvas.height = 128;
+    const envCtx = envCanvas.getContext('2d');
+    const envGrad = envCtx.createLinearGradient(0, 0, 0, 128);
+    envGrad.addColorStop(0.0, '#1a3060');
+    envGrad.addColorStop(0.4, '#0a1530');
+    envGrad.addColorStop(1.0, '#050810');
+    envCtx.fillStyle = envGrad;
+    envCtx.fillRect(0, 0, 256, 128);
+    // Add two highlight blobs to the env so they reflect on the shell
+    const hg1 = envCtx.createRadialGradient(50, 30, 0, 50, 30, 60);
+    hg1.addColorStop(0, 'rgba(80,180,255,0.5)');
+    hg1.addColorStop(1, 'rgba(80,180,255,0)');
+    envCtx.fillStyle = hg1;
+    envCtx.fillRect(0, 0, 256, 128);
+    const hg2 = envCtx.createRadialGradient(200, 80, 0, 200, 80, 55);
+    hg2.addColorStop(0, 'rgba(255,80,160,0.35)');
+    hg2.addColorStop(1, 'rgba(255,80,160,0)');
+    envCtx.fillStyle = hg2;
+    envCtx.fillRect(0, 0, 256, 128);
+
+    const envTexture = new THREE.CanvasTexture(envCanvas);
+    envTexture.mapping = THREE.EquirectangularReflectionMapping;
+    const envMap = pmremGen.fromEquirectangular(envTexture).texture;
+    scene.environment = envMap;
+    pmremGen.dispose();
+
+
+    // ─── Lighting ─────────────────────────────────────────────────
+
+    // Soft cool ambient fill
+    const ambientLight = new THREE.AmbientLight(0x8899bb, CONFIG.ambientIntensity);
+    scene.add(ambientLight);
+
+    // Key light — warm white, upper left front
+    const keyLight = new THREE.DirectionalLight(0xfff8f0, CONFIG.keyIntensity);
+    keyLight.position.set(-2.5, 4, 3.5);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.setScalar(1024);
+    keyLight.shadow.camera.near = 0.5;
+    keyLight.shadow.camera.far  = 15;
+    keyLight.shadow.bias = -0.001;
+    scene.add(keyLight);
+
+    // Fill light — cool blue from the right
+    const fillLight = new THREE.DirectionalLight(0x5599ff, CONFIG.fillIntensity);
+    fillLight.position.set(4, 0.5, 2);
+    scene.add(fillLight);
+
+    // Rim light — cyan from behind, catches the translucent edge
+    const rimLight = new THREE.DirectionalLight(0x00e5ff, CONFIG.rimIntensity);
+    rimLight.position.set(0, -0.5, -5);
+    scene.add(rimLight);
+
+    // Accent point — warm magenta below right (color pop)
+    const accentLight = new THREE.PointLight(0xff55aa, CONFIG.accentIntensity, 10);
+    accentLight.position.set(2.5, -1.8, 2);
+    scene.add(accentLight);
+
+    // Soft blue point behind the computer for backlit glow
+    const backLight = new THREE.PointLight(0x0080ff, 1.2, 8);
+    backLight.position.set(-1, 1, -3);
+    scene.add(backLight);
+
+
+    // ═══════════════════════════════════════════════════════════════
+    //  iMac G3 — 3D Construction
+    //
+    //  Parts list:
+    //    1. Main translucent shell (rounded box)
+    //    2. CRT back-bulge (ellipsoid, extends rearward)
+    //    3. Front bezel (cream/white face plate)
+    //    4. Screen (dark + canvas texture)
+    //    5. Handle (iconic top handle)
+    //    6. Speaker grilles (left & right)
+    //    7. CD slot strip
+    //    8. Power button
+    //    9. Connector neck
+    //   10. Base foot
+    // ═══════════════════════════════════════════════════════════════
+
+    const imacGroup = new THREE.Group();
+    scene.add(imacGroup);
+
+    // Shared shell material — we keep a reference to update color at runtime
+    const shellMat = new THREE.MeshPhysicalMaterial({
+      color:        new THREE.Color(CONFIG.shellColor),
+      transparent:  true,
+      opacity:      CONFIG.shellOpacity,
+      roughness:    CONFIG.shellRoughness,
+      metalness:    0.0,
+      transmission: CONFIG.shellTransmission,
+      thickness:    0.6,
+      ior:          1.46,
+      envMapIntensity: 1.2,
+    });
+
+    // ── 1. Main shell body ────────────────────────────────────────
+    // RoundedBoxGeometry(w, h, d, segments, borderRadius)
+    const shellGeo  = new RoundedBoxGeometry(2.2, 2.55, 1.4, 8, 0.32);
+    const shellMesh = new THREE.Mesh(shellGeo, shellMat);
+    shellMesh.castShadow    = true;
+    shellMesh.receiveShadow = false;
+    imacGroup.add(shellMesh);
+
+    // ── 2. CRT back bulge ─────────────────────────────────────────
+    // The CRT tube causes the rear to be much rounder and deeper.
+    // We overlay a scaled sphere to create that organic bulge.
+    const bulgeGeo  = new THREE.SphereGeometry(1.0, 40, 32);
+    const bulgeMat  = shellMat.clone();       // same color, slightly less opaque
+    bulgeMat.opacity      = CONFIG.shellOpacity * 0.78;
+    bulgeMat.transmission = 0.08;
+    const bulgeMesh = new THREE.Mesh(bulgeGeo, bulgeMat);
+    bulgeMesh.scale.set(1.08, 1.22, 1.05);
+    bulgeMesh.position.set(0, 0.0, -0.52);  // shift toward back
+    imacGroup.add(bulgeMesh);
+
+    // ── 3. Front bezel (cream/white face plate) ───────────────────
+    const bezelGeo  = new RoundedBoxGeometry(2.06, 2.18, 0.11, 6, 0.16);
+    const bezelMat  = new THREE.MeshStandardMaterial({
+      color:      0xf2eee8,
+      roughness:  0.28,
+      metalness:  0.0,
+      envMapIntensity: 0.4,
+    });
+    const bezelMesh = new THREE.Mesh(bezelGeo, bezelMat);
+    bezelMesh.position.set(0, 0.08, 0.72);  // sits on front face
+    bezelMesh.castShadow    = true;
+    bezelMesh.receiveShadow = true;
+    imacGroup.add(bezelMesh);
+
+    // ── 4. Screen ─────────────────────────────────────────────────
+
+    // Screen surround (slightly recessed dark frame)
+    const screenFrameGeo = new RoundedBoxGeometry(1.60, 1.28, 0.07, 4, 0.06);
+    const screenFrameMat = new THREE.MeshStandardMaterial({
+      color:     0x1a1a22,
+      roughness: 0.18,
+      metalness: 0.1,
+    });
+    const screenFrameMesh = new THREE.Mesh(screenFrameGeo, screenFrameMat);
+    screenFrameMesh.position.set(0, 0.22, 0.77);
+    imacGroup.add(screenFrameMesh);
+
+    // Screen surface with canvas texture (retro Mac OS desktop)
+    const screenGeo = new THREE.PlaneGeometry(1.50, 1.18);
+    const screenMat = new THREE.MeshStandardMaterial({
+      roughness:        0.08,
+      metalness:        0.0,
+      emissive:         new THREE.Color(0x0a1a30),
+      emissiveIntensity: 0.55,
+    });
+
+    // Draw a retro Mac OS 8 / Platinum desktop
+    const sc = document.createElement('canvas');
+    sc.width  = 512;
+    sc.height = 400;
+    const cx = sc.getContext('2d');
+
+    // Desktop gradient background
+    const deskGrad = cx.createLinearGradient(0, 0, 512, 400);
+    deskGrad.addColorStop(0.0, '#225599');
+    deskGrad.addColorStop(1.0, '#0d2f66');
+    cx.fillStyle = deskGrad;
+    cx.fillRect(0, 0, 512, 400);
+
+    // Menu bar
+    cx.fillStyle = 'rgba(235,233,230,0.96)';
+    cx.fillRect(0, 0, 512, 22);
+    cx.fillStyle = '#222';
+    cx.font = 'bold 11px system-ui, sans-serif';
+    cx.fillText('⌘', 8, 15);
+    cx.font = '11px system-ui, sans-serif';
+    ['File', 'Edit', 'View', 'Special', 'Help'].forEach((lbl, i) => {
+      cx.fillText(lbl, 32 + i * 52, 15);
+    });
+    // Clock in menu bar
+    cx.fillStyle = '#333';
+    cx.font = '10px monospace';
+    cx.fillText('9:41 AM', 432, 15);
+
+    // App window
+    cx.fillStyle = 'rgba(220,218,214,0.95)';
+    roundRect(cx, 45, 38, 290, 220, 6);
+    cx.fill();
+    // Window title bar
+    const wbGrad = cx.createLinearGradient(45, 38, 45, 62);
+    wbGrad.addColorStop(0, '#7c9bc9');
+    wbGrad.addColorStop(1, '#4a6fa5');
+    cx.fillStyle = wbGrad;
+    roundRect(cx, 45, 38, 290, 24, [6, 6, 0, 0]);
+    cx.fill();
+    // Title text
+    cx.fillStyle = 'white';
+    cx.font = 'bold 11px system-ui';
+    cx.textAlign = 'center';
+    cx.fillText('TextEdit — Untitled', 45 + 145, 54);
+    cx.textAlign = 'left';
+    // Window traffic lights
+    [[60, 50, '#e05252'], [76, 50, '#e0c050'], [92, 50, '#52bb52']].forEach(([x, y, c]) => {
+      cx.beginPath(); cx.arc(x, y, 6, 0, Math.PI*2);
+      cx.fillStyle = c; cx.fill();
+    });
+    // Fake text lines in window
+    cx.fillStyle = 'rgba(50,50,60,0.25)';
+    for (let i = 0; i < 9; i++) {
+      const w = 100 + Math.random() * 170;
+      cx.fillRect(60, 75 + i * 19, w, 8);
+    }
+
+    // Second smaller window
+    cx.fillStyle = 'rgba(210,208,204,0.85)';
+    roundRect(cx, 260, 160, 220, 170, 6);
+    cx.fill();
+    const wb2Grad = cx.createLinearGradient(260, 160, 260, 184);
+    wb2Grad.addColorStop(0, '#9977cc');
+    wb2Grad.addColorStop(1, '#6644aa');
+    cx.fillStyle = wb2Grad;
+    roundRect(cx, 260, 160, 220, 24, [6, 6, 0, 0]);
+    cx.fill();
+    cx.fillStyle = 'white';
+    cx.font = 'bold 10px system-ui';
+    cx.textAlign = 'center';
+    cx.fillText('Finder', 260 + 110, 176);
+    cx.textAlign = 'left';
+
+    // Desktop icons (right side)
+    const iconData = [
+      [420, 35, '💾', 'Disk'],
+      [420, 100, '📁', 'Projects'],
+      [420, 165, '🌐', 'Internet'],
+      [420, 230, '🗑', 'Trash'],
+    ];
+    iconData.forEach(([x, y, emoji, lbl]) => {
+      cx.fillStyle = 'rgba(255,255,255,0.15)';
+      roundRect(cx, x, y, 52, 42, 4);
+      cx.fill();
+      cx.font = '24px serif';
+      cx.textAlign = 'center';
+      cx.fillText(emoji, x + 26, y + 32);
+      cx.fillStyle = 'rgba(255,255,255,0.85)';
+      cx.font = '9px system-ui';
+      cx.fillText(lbl, x + 26, y + 56);
+      cx.textAlign = 'left';
+    });
+
+    // Taskbar-like strip at bottom
+    cx.fillStyle = 'rgba(255,255,255,0.08)';
+    cx.fillRect(0, 372, 512, 28);
+
+    function roundRect(ctx, x, y, w, h, r) {
+      if (typeof r === 'number') r = [r, r, r, r];
+      ctx.beginPath();
+      ctx.moveTo(x + r[0], y);
+      ctx.arcTo(x+w, y, x+w, y+h, r[1]);
+      ctx.arcTo(x+w, y+h, x, y+h, r[2]);
+      ctx.arcTo(x, y+h, x, y, r[3]);
+      ctx.arcTo(x, y, x+w, y, r[0]);
+      ctx.closePath();
+    }
+
+    const screenTex = new THREE.CanvasTexture(sc);
+    screenMat.map = screenTex;
+    screenMat.emissiveMap = screenTex;
+    const screenMesh = new THREE.Mesh(screenGeo, screenMat);
+    screenMesh.position.set(0, 0.22, 0.815);
+    imacGroup.add(screenMesh);
+
+    // Subtle screen reflection glare
+    const glareGeo = new THREE.PlaneGeometry(0.65, 0.42);
+    const glareMat = new THREE.MeshBasicMaterial({
+      color:       0xffffff,
+      transparent: true,
+      opacity:     0.045,
+      depthWrite:  false,
+    });
+    const glareMesh = new THREE.Mesh(glareGeo, glareMat);
+    glareMesh.rotation.z = 0.35;
+    glareMesh.position.set(-0.28, 0.52, 0.82);
+    imacGroup.add(glareMesh);
+
+    // ── 5. Handle (iconic iMac G3 carry handle on top) ────────────
+    // Built as two vertical posts + a horizontal bar
+    const handleMat = shellMat.clone();
+    handleMat.opacity      = 0.70;
+    handleMat.transmission = 0.25;
+    handleMat.roughness    = 0.04;
+    handleMat.thickness    = 0.2;
+
+    const postGeo = new RoundedBoxGeometry(0.14, 0.52, 0.14, 4, 0.06);
+    const barGeo  = new RoundedBoxGeometry(0.72, 0.13, 0.14, 4, 0.055);
+
+    // Left post
+    const postL = new THREE.Mesh(postGeo, handleMat);
+    postL.position.set(-0.28, 1.52, 0.22);
+    imacGroup.add(postL);
+    // Right post
+    const postR = new THREE.Mesh(postGeo, handleMat);
+    postR.position.set( 0.28, 1.52, 0.22);
+    imacGroup.add(postR);
+    // Top bar
+    const bar = new THREE.Mesh(barGeo, handleMat);
+    bar.position.set(0, 1.795, 0.22);
+    imacGroup.add(bar);
+
+    // Thin darker inner part of handle (shadow effect)
+    const handleInnerGeo = new RoundedBoxGeometry(0.44, 0.09, 0.10, 4, 0.04);
+    const handleInnerMat = new THREE.MeshStandardMaterial({
+      color: 0x101820, roughness: 0.4, transparent: true, opacity: 0.35
+    });
+    const handleInner = new THREE.Mesh(handleInnerGeo, handleInnerMat);
+    handleInner.position.set(0, 1.78, 0.24);
+    imacGroup.add(handleInner);
+
+    // ── 6. Speaker grilles (left & right of screen) ───────────────
+    const grilleMat = new THREE.MeshStandardMaterial({
+      color: 0xd8d5cf, roughness: 0.5,
+    });
+
+    [-1, 1].forEach(side => {
+      // Grille background panel
+      const panelGeo = new RoundedBoxGeometry(0.22, 0.6, 0.055, 4, 0.055);
+      const panel = new THREE.Mesh(panelGeo, grilleMat);
+      panel.position.set(side * 0.80, 0.18, 0.77);
+      imacGroup.add(panel);
+
+      // Grille dots (6 × 3 grid)
+      const dotMat = new THREE.MeshStandardMaterial({ color: 0xa8a5a0 });
+      for (let row = 0; row < 6; row++) {
+        for (let col = 0; col < 2; col++) {
+          const dotGeo = new THREE.CylinderGeometry(0.013, 0.013, 0.06, 8);
+          const dot = new THREE.Mesh(dotGeo, dotMat);
+          dot.rotation.x = Math.PI / 2;
+          dot.position.set(
+            side * (0.80 + (col - 0.5) * 0.075),
+            0.18 + (row - 2.5) * 0.082,
+            0.805
+          );
+          imacGroup.add(dot);
+        }
+      }
+    });
+
+    // ── 7. CD slot ────────────────────────────────────────────────
+    const slotGeo  = new THREE.BoxGeometry(0.65, 0.032, 0.055);
+    const slotMat2 = new THREE.MeshStandardMaterial({ color: 0x888480, roughness: 0.6 });
+    const slotMesh = new THREE.Mesh(slotGeo, slotMat2);
+    slotMesh.position.set(0.18, -0.88, 0.78);
+    imacGroup.add(slotMesh);
+
+    // ── 8. Power button ───────────────────────────────────────────
+    const btnGeo = new THREE.CylinderGeometry(0.048, 0.048, 0.04, 20);
+    const btnMat = new THREE.MeshStandardMaterial({ color: 0xd8d4ce, roughness: 0.25 });
+    const btnMesh = new THREE.Mesh(btnGeo, btnMat);
+    btnMesh.rotation.x = Math.PI / 2;
+    btnMesh.position.set(-0.45, -0.88, 0.78);
+    imacGroup.add(btnMesh);
+
+    // Power LED (tiny green emissive dot)
+    const ledGeo = new THREE.SphereGeometry(0.015, 8, 6);
+    const ledMat = new THREE.MeshStandardMaterial({
+      color: 0x00ff44, emissive: new THREE.Color(0x00ff44), emissiveIntensity: 2.0,
+    });
+    const ledMesh = new THREE.Mesh(ledGeo, ledMat);
+    ledMesh.position.set(-0.45, -0.88, 0.805);
+    imacGroup.add(ledMesh);
+
+    // ── 9. Neck / connector between body and foot ─────────────────
+    const neckGeo  = new THREE.CylinderGeometry(0.28, 0.44, 0.28, 20);
+    const neckMat  = shellMat.clone();
+    neckMat.opacity = 0.78;
+    const neckMesh = new THREE.Mesh(neckGeo, neckMat);
+    neckMesh.position.set(0, -1.35, -0.12);
+    imacGroup.add(neckMesh);
+
+    // ── 10. Base foot ─────────────────────────────────────────────
+    const footTopGeo = new RoundedBoxGeometry(1.55, 0.14, 0.98, 6, 0.06);
+    const footMat    = shellMat.clone();
+    footMat.opacity  = 0.80;
+    const footTop    = new THREE.Mesh(footTopGeo, footMat);
+    footTop.position.set(0, -1.50, -0.12);
+    footTop.castShadow = true;
+    imacGroup.add(footTop);
+
+    // Foot underside (opaque, slightly darker)
+    const footBaseGeo = new RoundedBoxGeometry(1.45, 0.07, 0.88, 4, 0.04);
+    const footBaseMat = new THREE.MeshStandardMaterial({
+      color:     0x0e8888,
+      roughness: 0.25,
+    });
+    const footBase = new THREE.Mesh(footBaseGeo, footBaseMat);
+    footBase.position.set(0, -1.60, -0.12);
+    imacGroup.add(footBase);
+
+    // Rubber feet (four small dark cylinders)
+    [[-0.55, -0.3], [0.55, -0.3], [-0.55, 0.3], [0.55, 0.3]].forEach(([fx, fz]) => {
+      const rubberGeo = new THREE.CylinderGeometry(0.055, 0.065, 0.04, 12);
+      const rubberMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 });
+      const rubber    = new THREE.Mesh(rubberGeo, rubberMat);
+      rubber.position.set(fx, -1.645, fz - 0.12);
+      imacGroup.add(rubber);
+    });
+
+    // Position the whole group in the scene
+    imacGroup.position.set(0, 0.2, 0);
+
+
+    // ─── Floor (shadow catcher) ───────────────────────────────────
+    const floorGeo  = new THREE.PlaneGeometry(24, 24);
+    const floorMat2 = new THREE.MeshStandardMaterial({
+      color:     0x04070f,
+      roughness: 0.9,
+      metalness: 0.0,
+    });
+    const floorMesh = new THREE.Mesh(floorGeo, floorMat2);
+    floorMesh.rotation.x    = -Math.PI / 2;
+    floorMesh.position.y    = -2.1;
+    floorMesh.receiveShadow = true;
+    scene.add(floorMesh);
+
+    // ─── Floating dust particles ──────────────────────────────────
+    const N  = 180;
+    const pPos = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) {
+      pPos[i*3]   = (Math.random() - 0.5) * 18;
+      pPos[i*3+1] = (Math.random() - 0.5) * 12;
+      pPos[i*3+2] = (Math.random() - 0.5) * 12 - 2;
+    }
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+    const pMat = new THREE.PointsMaterial({
+      color: 0x44aacc, size: 0.022,
+      transparent: true, opacity: 0.55,
+      sizeAttenuation: true,
+    });
+    const particles = new THREE.Points(pGeo, pMat);
+    scene.add(particles);
+
+
+    // ═══════════════════════════════════════════════════════════════
+    //  Color picker interaction (runtime shell color change)
+    // ═══════════════════════════════════════════════════════════════
+    document.querySelectorAll('.color-dot').forEach(dot => {
+      dot.addEventListener('click', () => {
+        document.querySelectorAll('.color-dot').forEach(d => d.classList.remove('active'));
+        dot.classList.add('active');
+        const hex = dot.dataset.color;
+        const col = new THREE.Color(hex);
+        // Update all cloned shell materials
+        [shellMat, bulgeMat, handleMat, neckMat, footMat].forEach(m => {
+          m.color.set(col);
+        });
+        // Foot base darker version
+        footBaseMat.color.set(
+          new THREE.Color(hex).multiplyScalar(0.55)
+        );
+      });
+    });
+
+
+    // ═══════════════════════════════════════════════════════════════
+    //  Mouse / touch parallax
+    // ═══════════════════════════════════════════════════════════════
+    const mouse = { x: 0, y: 0 };
+
+    const onMouseMove = (e) => {
+      mouse.x = (e.clientX / window.innerWidth  - 0.5) * 2;
+      mouse.y = (e.clientY / window.innerHeight - 0.5) * 2;
+    };
+    const onTouchMove = (e) => {
+      const t = e.touches[0];
+      mouse.x = (t.clientX / window.innerWidth  - 0.5) * 2;
+      mouse.y = (t.clientY / window.innerHeight - 0.5) * 2;
+    };
+
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('touchmove', onTouchMove, { passive: true });
+
+
+    // ═══════════════════════════════════════════════════════════════
+    //  Resize
+    // ═══════════════════════════════════════════════════════════════
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    });
+
+
+    // ═══════════════════════════════════════════════════════════════
+    //  Animation loop
+    // ═══════════════════════════════════════════════════════════════
+    const clock = new THREE.Clock();
+    const rot   = { x: 0, y: 0 }; // current smoothed rotation
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+
+      // Auto-rotate Y + mouse parallax
+      const targetY = t * CONFIG.rotationSpeed + mouse.x * CONFIG.mouseSensitivityX;
+      const targetX =                            mouse.y * -CONFIG.mouseSensitivityY;
+
+      // Smooth lerp
+      rot.x += (targetX - rot.x) * CONFIG.lerpSpeed;
+      rot.y += (targetY - rot.y) * CONFIG.lerpSpeed;
+
+      imacGroup.rotation.x = rot.x;
+      imacGroup.rotation.y = rot.y;
+
+      // Floating bob
+      imacGroup.position.y = 0.2 + Math.sin(t * CONFIG.floatFrequency) * CONFIG.floatAmplitude;
+
+      // Particles slow drift
+      particles.rotation.y = t * 0.018;
+      particles.rotation.x = t * 0.008;
+
+      // Pulse screen emissive gently
+      screenMat.emissiveIntensity = 0.5 + Math.sin(t * 1.1) * 0.04;
+
+      // Breathe the power LED
+      ledMat.emissiveIntensity = 1.6 + Math.sin(t * 1.8) * 0.6;
+
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+  </script>
+</body>
+</html>
